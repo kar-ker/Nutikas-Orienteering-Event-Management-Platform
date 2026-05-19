@@ -1,0 +1,15 @@
+services:
+  nutikas-react-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${TALTECH_API_BASE_URL:-https://nutikas.akaver.com/}
+    restart: unless-stopped
+    container_name: nutikas-react-app
+    environment:
+      NODE_ENV: production
+      PORT: 80
+      NEXT_PUBLIC_API_BASE_URL: ${TALTECH_API_BASE_URL:-https://nutikas.akaver.com/}
+    ports:
+      - "88:80"

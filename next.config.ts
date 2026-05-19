@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Webpack compiler (turbopack disabled due to CPU/memory issues)
 };
 
 export default nextConfig;

@@ -32,9 +32,19 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
+
+# local docker overrides
+docker-compose.override.yml
+docker-compose.local.yml
+
+# editor and tooling noise
+.vscode/
+.idea/
+.eslintcache
 
 # typescript
 *.tsbuildinfo

@@ -1,5 +1,7 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+Deployed app: [https://kerkaa-nutikas-react-app.proxy.itcollege.ee](https://kerkaa-nutikas-react-app.proxy.itcollege.ee)
+
 ## Getting Started
 
 First, run the development server:
