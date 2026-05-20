@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
+import path from "path";
 
 const nextConfig: NextConfig = {
-  // Webpack compiler (turbopack disabled due to CPU/memory issues)
+	outputFileTracingRoot: path.join(__dirname),
 };
 
 export default nextConfig;

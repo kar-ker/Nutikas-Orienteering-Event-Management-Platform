@@ -3,16 +3,16 @@ import type { LoginInput, LogoutInput, RefreshTokenInput, RegisterInput } from "
 import { parseResponseError, requestJson, requestRaw } from "@/lib/api/transport";
 
 type JwtApiResponse = {
-  Jwt: string;
-  RefreshToken: string;
+  jwt: string;
+  refreshToken: string;
 };
 
 const ACCOUNT_BASE = "/identity/Account";
 
 function toSession(response: JwtApiResponse): AuthSession {
   return {
-    token: response.Jwt,
-    refreshToken: response.RefreshToken,
+    token: response.jwt,
+    refreshToken: response.refreshToken,
   };
 }
 

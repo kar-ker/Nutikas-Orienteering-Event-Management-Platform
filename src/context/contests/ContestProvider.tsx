@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { ContestListItem } from "@/types/api";
 import { getContests } from "@/lib/api/contestsService";
 
@@ -33,15 +33,47 @@ export function ContestProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    load();
+    let cancelled = false;
+
+    async function loadContests() {
+      try {
+        const data = await getContests();
+
+        if (cancelled) {
+          return;
+        }
+
+        setContests(data);
+        setError(null);
+      } catch (err) {
+        if (cancelled) {
+          return;
+        }
+
+        setError((err as Error).message ?? "Failed to load contests");
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadContests();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const value: ContestContextValue = {
-    contests,
-    loading,
-    error,
-    refresh: load,
-  };
+  const value: ContestContextValue = useMemo(
+    () => ({
+      contests,
+      loading,
+      error,
+      refresh: load,
+    }),
+    [contests, error, loading],
+  );
 
   return <ContestContext.Provider value={value}>{children}</ContestContext.Provider>;
 }

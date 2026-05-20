@@ -2,14 +2,13 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/components/auth/AuthProvider";
-import { registerTeam } from "@/lib/api/userTeamsService";
+import { useUserTeams } from "@/context/userTeams/UserTeamProvider";
 import { colors, patterns } from "@/lib/styleConfig";
 import type { ContestDetails } from "@/types/api";
 
 export default function RegisterForm({ contest }: { contest: ContestDetails }) {
   const router = useRouter();
-  const { session } = useAuth();
+  const { registerTeam } = useUserTeams();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,7 +28,7 @@ export default function RegisterForm({ contest }: { contest: ContestDetails }) {
     try {
       setIsSubmitting(true);
       const body = { teamName, teamMembers, contestClassId };
-      const result = await registerTeam(contest.id, body, session?.token);
+      const result = await registerTeam(contest.id, body);
 
       // Persist userTeamId for client resume
       try {

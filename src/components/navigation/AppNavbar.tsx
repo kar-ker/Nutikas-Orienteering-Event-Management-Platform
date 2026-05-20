@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { colors, patterns } from "@/lib/styleConfig";
+import { colors } from "@/lib/styleConfig";
 
 const authLinks = [
   { href: "/contests", label: "Contests" },

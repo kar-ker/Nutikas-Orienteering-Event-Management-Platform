@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getContests } from "@/lib/api/contestsService";
-import { colors, patterns } from "@/lib/styleConfig";
+import { colors } from "@/lib/styleConfig";
 import type { ContestListItem } from "@/types/api";
 
 async function ContestsList() {
@@ -18,7 +18,6 @@ async function ContestsList() {
   // Filter contests that are visible and not finished
   const visibleContests = contests.filter((contest) => {
     const visibleFromDate = new Date(contest.visibleFrom);
-    const openToDate = new Date(contest.openTo);
     return visibleFromDate <= now;
   });
 
