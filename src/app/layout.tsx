@@ -5,6 +5,7 @@ import { AuthProvider } from "@/components/auth/AuthProvider";
 import { AppNavbar } from "@/components/navigation/AppNavbar";
 import { ContestProvider } from "@/context/contests/ContestProvider";
 import { UserTeamProvider } from "@/context/userTeams/UserTeamProvider";
+import { UserTeamLiveProvider } from "@/context/userTeams/UserTeamLiveProvider";
 import { colors } from "@/lib/styleConfig";
 
 const geistSans = Geist({
@@ -36,8 +37,10 @@ export default function RootLayout({
         <AuthProvider>
           <ContestProvider>
             <UserTeamProvider>
-              <AppNavbar />
-              {children}
+              <UserTeamLiveProvider>
+                <AppNavbar />
+                {children}
+              </UserTeamLiveProvider>
             </UserTeamProvider>
           </ContestProvider>
         </AuthProvider>

@@ -32,12 +32,25 @@ export default function ContestDetailsClient({ contest }: Props) {
   const { status: authStatus } = useAuth();
   const { teams, loading, error, loadTeams } = useUserTeams();
   const [showRegistration, setShowRegistration] = useState(false);
+  const [resumeUserTeamId, setResumeUserTeamId] = useState<string | null>(null);
+  const canViewResults = new Date(contest.openFrom) <= new Date();
 
   useEffect(() => {
     if (authStatus === "authenticated") {
       void loadTeams(contest.id);
     }
   }, [authStatus, contest.id, loadTeams]);
+
+  useEffect(() => {
+    try {
+      const storedUserTeamId = window.localStorage.getItem(`userteam:${contest.id}`);
+      setResumeUserTeamId(storedUserTeamId && storedUserTeamId.length > 0 ? storedUserTeamId : null);
+    } catch {
+      setResumeUserTeamId(null);
+    }
+  }, [contest.id]);
+
+  const resumeTeam = teams?.find((team) => team.id === resumeUserTeamId) ?? null;
 
   const isAuthenticated = authStatus === "authenticated";
 
@@ -59,6 +72,11 @@ export default function ContestDetailsClient({ contest }: Props) {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            {resumeUserTeamId ? (
+              <Link href={`/contests/${contest.id}/teams/${resumeUserTeamId}`} className={patterns.buttonPrimary}>
+                Resume live dashboard
+              </Link>
+            ) : null}
             <button
               type="button"
               aria-expanded={showRegistration}
@@ -68,6 +86,14 @@ export default function ContestDetailsClient({ contest }: Props) {
             >
               Register...
             </button>
+            {canViewResults ? (
+              <Link href={`/contests/${contest.id}/results`} className={patterns.buttonSecondary}>
+                Results
+              </Link>
+            ) : null}
+            <Link href={`/contests/${contest.id}/map`} className={patterns.buttonSecondary}>
+              Map
+            </Link>
             <Link href={`/contests/${contest.id}/my-teams`} className={patterns.buttonSecondary}>
               My teams
             </Link>
@@ -86,6 +112,12 @@ export default function ContestDetailsClient({ contest }: Props) {
                   Register a team for this contest and keep the entry available from the same page.
                 </p>
               </div>
+
+              {resumeTeam ? (
+                <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                  Continue where you left off with {resumeTeam.teamName}.
+                </div>
+              ) : null}
 
               {isAuthenticated ? (
                 <RegisterForm contest={contest} />

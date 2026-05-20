@@ -49,3 +49,7 @@ docker-compose.local.yml
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+
+/WebApp
+/qrscanner

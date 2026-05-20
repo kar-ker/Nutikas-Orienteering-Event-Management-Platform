@@ -39,7 +39,18 @@ function mergeHeaders(init: RequestInit) {
 }
 
 export async function requestRaw(path: string, init: RequestInit = {}) {
-  return fetch(buildApiUrl(path), {
+  const url = buildApiUrl(path);
+  try {
+    // Lightweight request debug to help trace duplicate POSTs during development.
+    // This outputs method, url and body (if present).
+    // Remove or gate this in production if noise is a concern.
+    // eslint-disable-next-line no-console
+    console.debug("API request ->", init.method ?? "GET", url, init.body ?? null);
+  } catch (e) {
+    // ignore debug failures
+  }
+
+  return fetch(url, {
     ...init,
     cache: "no-store",
     headers: mergeHeaders(init),

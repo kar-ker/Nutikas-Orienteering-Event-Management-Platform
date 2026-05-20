@@ -130,9 +130,20 @@ export type TeamRegistrationRequest = {
   contestClassId: string;
 };
 
+export type OrganizerCheckPointDetails = {
+  id: string;
+  contestId: string;
+  cpid: string;
+  cpCode: string;
+  checkPointType: number;
+  score: number;
+  lat?: string | null;
+  lon?: string | null;
+};
+
 export type MarkingRequest = {
   checkPointId: string;
-  userTeamId?: string | null;
+  userTeamId: string;
   lat?: string | null;
   lon?: string | null;
   dt?: string | null;
