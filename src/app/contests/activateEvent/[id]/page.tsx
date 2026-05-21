@@ -1,10 +1,11 @@
 import React from "react";
 import ActivateEventClient from "./ActivateEventClient";
 
-type Props = { params: { id: string } };
+type Props = { params: Promise<{ id: string }> };
 
-export default function ActivateEventPage({ params }: Props) {
-  const userTeamId = params.id;
+export default async function ActivateEventPage({ params }: Props) {
+  const { id } = await params;
+  const userTeamId = id;
 
   const options = {
     baseURL: "",
