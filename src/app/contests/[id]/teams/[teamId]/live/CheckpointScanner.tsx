@@ -56,15 +56,14 @@ export default function CheckpointScanner({
     }
   }
   const [code, setCode] = useState("");
-  const [lat, setLat] = useState("");
-  const [lon, setLon] = useState("");
+  // GPS is captured at submit time when available; no manual lat/lon inputs
   const [devices, setDevices] = useState<Html5QrcodeCameraDevice[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState("");
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraRunning, setCameraRunning] = useState(false);
   const [cameraPanelVisible, setCameraPanelVisible] = useState(false);
   const [cameraOptionsVisible, setCameraOptionsVisible] = useState(false);
-  const [qrBoxSize, setQrBoxSize] = useState(220);
+  // using the full camera frame for scanning; no scan-box size slider
   const [message, setMessage] = useState<ScanMessage>({ text: null, tone: "info" });
 
   const clearMessageTimer = useCallback(() => {
@@ -305,8 +304,6 @@ export default function CheckpointScanner({
         (position) => {
           const latValue = position.coords.latitude.toFixed(6);
           const lonValue = position.coords.longitude.toFixed(6);
-          setLat(latValue);
-          setLon(lonValue);
           resolve({ lat: latValue, lon: lonValue });
         },
         () => resolve(null),
@@ -332,11 +329,9 @@ export default function CheckpointScanner({
       return;
     }
 
-    const manualLat = lat.trim();
-    const manualLon = lon.trim();
     const capturedLocation = await captureLocation();
-    const resolvedLat = capturedLocation?.lat ?? (manualLat.length > 0 ? manualLat : null);
-    const resolvedLon = capturedLocation?.lon ?? (manualLon.length > 0 ? manualLon : null);
+    const resolvedLat = capturedLocation?.lat ?? null;
+    const resolvedLon = capturedLocation?.lon ?? null;
 
     try {
       try {
@@ -408,24 +403,16 @@ export default function CheckpointScanner({
     }
   }
 
-  async function handleQrBoxChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const nextValue = Number(event.target.value);
-    setQrBoxSize(nextValue);
-
-    if (cameraRunning) {
-      flashMessage("Scan box size updated. Restart the camera to apply the new size.", "info", 4000);
-    }
-  }
+  // scan-box slider removed; full frame scanning used instead
 
   return (
-    <div className={`mt-6 rounded-3xl border ${colors.card.border} ${colors.card.background} p-5`}>
+    <div className={`rounded-3xl border ${colors.card.border} ${colors.card.background} p-5`}>
       <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className={`text-lg font-semibold ${colors.text.primary}`}>Scan checkpoint</h3>
-          <p className={`mt-1 text-sm ${colors.text.secondary}`}>Use the camera or enter the QR payload manually. GPS is captured at submit time when available.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={cameraRunning ? stopCamera : () => startCamera()} className={patterns.buttonSecondary}>
+          <button type="button" onClick={cameraRunning ? stopCamera : () => startCamera()} className={cameraRunning ? "rounded-2xl bg-red-600 text-white px-4 py-2 text-sm font-medium hover:bg-red-700 transition" : "rounded-2xl bg-green-600 text-white px-4 py-2 text-sm font-medium hover:bg-green-700 transition"}>
             {cameraRunning ? "Stop camera" : "Start camera"}
           </button>
           <button type="button" onClick={() => setCameraOptionsVisible((currentValue) => !currentValue)} className={patterns.buttonSecondary}>
@@ -434,85 +421,56 @@ export default function CheckpointScanner({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
-        <div className="space-y-3">
-          {cameraPanelVisible ? (
-            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-950">
-              <div id="checkpoint-scanner-preview" className="w-full h-[60vh] md:h-[72vh]" />
-            </div>
-          ) : (
-            <p className={`rounded-2xl border border-dashed ${colors.border.primary} bg-white px-4 py-3 text-sm ${colors.text.secondary}`}>
-              Camera is off. Use the camera button to open the scanner.
-            </p>
-          )}
-
-          <StatusBanner message={message.text} tone={message.tone} />
-
-          {!cameraReady ? (
-            <div className={`rounded-2xl border ${colors.alert.error.border} ${colors.alert.error.background} p-4 ${colors.alert.error.text}`}>
-              Camera scanning is unavailable on this device. Use manual entry below.
-            </div>
-          ) : null}
-        </div>
-
-        <form className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4" onSubmit={handleSubmit}>
+      <div className="mt-4 space-y-4">
+        {/* QR Input Form - Always on top */}
+        <form className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" onSubmit={handleSubmit}>
           <div>
             <label className={patterns.label}>QR payload</label>
             <input value={code} onChange={(event) => setCode(event.target.value)} className={patterns.input} placeholder="Checkpoint code" />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className={patterns.label}>Latitude</label>
-              <input value={lat} onChange={(event) => setLat(event.target.value)} className={patterns.input} placeholder="59.4370" />
-            </div>
-            <div>
-              <label className={patterns.label}>Longitude</label>
-              <input value={lon} onChange={(event) => setLon(event.target.value)} className={patterns.input} placeholder="24.7536" />
-            </div>
-          </div>
           <button type="submit" disabled={submittingMarking || !code.trim()} className={`w-full rounded-2xl ${colors.button.primary.background} px-4 py-3 text-sm font-semibold ${colors.button.primary.text} transition ${colors.button.primary.hover} disabled:cursor-not-allowed disabled:opacity-60`}>
             {submittingMarking ? "Submitting..." : "Submit checkpoint"}
           </button>
-
-          {cameraOptionsVisible ? (
-            <div className="space-y-4 border-t border-slate-200 pt-4">
-              <div>
-                <label className={patterns.label}>Camera</label>
-                <select value={selectedDeviceId} onChange={handleDeviceChange} className={patterns.input} disabled={devices.length === 0}>
-                  {devices.map((device) => (
-                    <option key={device.id} value={device.id}>
-                      {device.label || device.id}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between gap-3">
-                  <label className={patterns.label}>Scan box size</label>
-                  <span className={`text-sm ${colors.text.secondary}`}>{qrBoxSize}px</span>
-                </div>
-                <input
-                  type="range"
-                  min={160}
-                  max={320}
-                  step={10}
-                  value={qrBoxSize}
-                  onChange={handleQrBoxChange}
-                  className="mt-2 w-full accent-slate-950"
-                />
-              </div>
-
-              <div className={`rounded-2xl border ${colors.border.primary} bg-white p-3 text-sm ${colors.text.secondary}`}>
-                When the QR scanner finds a code, it submits automatically. Successful scans stop the camera; rejected scans keep it open so you can try another code.
-              </div>
-
-              <div className={`rounded-2xl border ${colors.border.primary} bg-white p-3 text-sm ${colors.text.secondary}`}>
-                Changing the scan box size does not restart the camera. Stop and start the camera again to apply the new size.
-              </div>
-            </div>
-          ) : null}
         </form>
+
+        {/* Camera Panel */}
+        {cameraPanelVisible ? (
+          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-950">
+            <div id="checkpoint-scanner-preview" className="w-full h-[400px]" />
+          </div>
+        ) : (
+          <p className={`rounded-2xl border border-dashed ${colors.border.primary} bg-white px-4 py-3 text-sm ${colors.text.secondary}`}>
+            Camera is off. Use the camera button to open the scanner.
+          </p>
+        )}
+
+        <StatusBanner message={message.text} tone={message.tone} />
+
+        {!cameraReady ? (
+          <div className={`rounded-2xl border ${colors.alert.error.border} ${colors.alert.error.background} p-4 ${colors.alert.error.text}`}>
+            Camera scanning is unavailable on this device. Use manual entry above.
+          </div>
+        ) : null}
+
+        {/* Camera Options */}
+        {cameraOptionsVisible ? (
+          <div className="space-y-3 border-t border-slate-200 pt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div>
+              <label className={patterns.label}>Camera</label>
+              <select value={selectedDeviceId} onChange={handleDeviceChange} className={patterns.input} disabled={devices.length === 0}>
+                {devices.map((device) => (
+                  <option key={device.id} value={device.id}>
+                    {device.label || device.id}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className={`rounded-2xl border ${colors.border.primary} bg-white p-3 text-sm ${colors.text.secondary}`}>
+              When the QR scanner finds a code, it submits automatically. Successful scans stop the camera; rejected scans keep it open so you can try another code.
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

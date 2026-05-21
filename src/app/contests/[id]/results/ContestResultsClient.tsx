@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { colors, patterns } from "@/lib/styleConfig";
 import type { ContestDetails, ContestResults, ContestResultTeam } from "@/types/api";
+import { sortContestResultTeams } from "@/lib/results";
 
 type Props = {
   contest: ContestDetails;
@@ -24,31 +25,46 @@ function formatDuration(startDT: string | null, finishDT: string | null) {
 }
 
 export default function ContestResultsClient({ contest, results }: Props) {
-  const [classFilter, setClassFilter] = useState("all");
+  const [expandedTeams, setExpandedTeams] = useState<Record<string, boolean>>({});
 
-  const classOptions = useMemo(() => {
-    const map = new Map<string, { id: string; name: string; orderNr: number }>();
-
-    for (const team of results.teams) {
-      if (!map.has(team.contestClassId)) {
-        map.set(team.contestClassId, {
-          id: team.contestClassId,
-          name: team.contestClassName,
-          orderNr: team.contestClassOrderNr,
-        });
-      }
-    }
-
-    return Array.from(map.values()).sort((left, right) => left.orderNr - right.orderNr || left.name.localeCompare(right.name));
+  useEffect(() => {
+    setExpandedTeams({});
   }, [results.teams]);
 
-  const filteredTeams = useMemo(() => {
-    if (classFilter === "all") {
-      return results.teams;
+  const orderedTeams = useMemo(() => [...results.teams].sort(sortContestResultTeams), [results.teams]);
+
+  const toggleTeam = (teamId: string) => {
+    setExpandedTeams((prev) => ({
+      ...prev,
+      [teamId]: !prev[teamId],
+    }));
+  };
+
+  function formatElapsedTime(startDT: string | null, finishDT: string | null) {
+    if (!startDT || !finishDT) {
+      return "—";
     }
 
-    return results.teams.filter((team) => team.contestClassId === classFilter);
-  }, [classFilter, results.teams]);
+    const elapsedMs = Math.max(0, new Date(finishDT).getTime() - new Date(startDT).getTime());
+    const totalSeconds = elapsedMs / 1000;
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = Math.floor(totalSeconds % 60);
+    const tenths = Math.floor((elapsedMs % 1000) / 100);
+
+    const timePart = [minutes.toString().padStart(2, "0"), seconds.toString().padStart(2, "0")].join(":");
+    const prefix = hours > 0 ? `${hours.toString().padStart(2, "0")}:` : "";
+
+    return `${prefix}${timePart}.${tenths}`;
+  }
+
+  function formatClock(value: string | null) {
+    if (!value) {
+      return "—";
+    }
+
+    return new Date(value).toLocaleString();
+  }
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
@@ -57,7 +73,9 @@ export default function ContestResultsClient({ contest, results }: Props) {
           <div>
             <p className={`text-sm font-semibold uppercase tracking-[0.22em] ${colors.text.muted}`}>Results</p>
             <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">{contest.name}</h1>
-            <p className={`mt-2 text-sm ${colors.text.secondary}`}>Ranking is ordered by contest class, score, and elapsed time.</p>
+            <p className={`mt-2 text-sm ${colors.text.secondary}`}>
+              Ranking is ordered by final score, then elapsed time when results are tied.
+            </p>
           </div>
 
           <div className="flex flex-wrap gap-3">
@@ -67,45 +85,78 @@ export default function ContestResultsClient({ contest, results }: Props) {
           </div>
         </div>
 
-        <div className="border-b border-slate-200 bg-slate-50/80 px-6 py-5 lg:px-8">
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setClassFilter("all")} className={classFilter === "all" ? patterns.buttonPrimary : patterns.buttonSecondary}>
-              All classes
-            </button>
-            {classOptions.map((contestClass) => (
-              <button
-                key={contestClass.id}
-                type="button"
-                onClick={() => setClassFilter(contestClass.id)}
-                className={classFilter === contestClass.id ? patterns.buttonPrimary : patterns.buttonSecondary}
-              >
-                {contestClass.name}
-              </button>
-            ))}
-          </div>
-        </div>
-
         <div className="px-6 py-6 lg:px-8">
           <div className="overflow-hidden rounded-2xl border border-slate-200">
             <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-white">
+              <thead className="bg-slate-100">
                 <tr className="text-left text-sm font-semibold text-slate-700">
                   <th className="px-4 py-3">#</th>
                   <th className="px-4 py-3">Team</th>
-                  <th className="px-4 py-3">Class</th>
-                  <th className="px-4 py-3">Elapsed</th>
-                  <th className="px-4 py-3 text-right">Final score</th>
+                  <th className="px-4 py-3 text-right">Time</th>
+                  <th className="px-4 py-3 text-right">Score</th>
+                  <th className="px-4 py-3 text-right">Bonus</th>
+                  <th className="px-4 py-3 text-right">Penalty</th>
+                  <th className="px-4 py-3 text-right">Final</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 bg-white">
-                {filteredTeams.length > 0 ? (
-                  filteredTeams.map((team, index) => (
-                    <ResultsRow key={team.id} team={team} rank={index + 1} />
-                  ))
+                {orderedTeams.length > 0 ? (
+                  orderedTeams.map((team, index) => {
+                    const isExpanded = expandedTeams[team.id] ?? false;
+
+                    return (
+                      <React.Fragment key={team.id}>
+                        <tr className="hover:bg-slate-50">
+                          <td className="px-4 py-4 text-sm font-semibold text-slate-700">{index + 1}</td>
+                          <td className="px-4 py-4">
+                            <button
+                              type="button"
+                              onClick={() => toggleTeam(team.id)}
+                              className="text-left font-medium text-slate-950 hover:text-blue-700"
+                              aria-expanded={isExpanded}
+                              aria-controls={`contest-team-details-${team.id}`}
+                            >
+                              {team.name}
+                            </button>
+                            <div className="text-sm text-slate-600">{team.memberNames}</div>
+                            <div className="text-xs text-slate-500">{team.contestClassName}</div>
+                          </td>
+                          <td className="px-4 py-4 text-right text-sm text-slate-700">{formatElapsedTime(team.startDT, team.finishDT)}</td>
+                          <td className="px-4 py-4 text-right text-sm text-slate-700">{team.score}</td>
+                          <td className="px-4 py-4 text-right text-sm text-emerald-700">{team.bonus}</td>
+                          <td className="px-4 py-4 text-right text-sm text-rose-700">{team.penalty}</td>
+                          <td className="px-4 py-4 text-right text-base font-bold text-slate-950">{team.finalScore}</td>
+                        </tr>
+                        <tr id={`contest-team-details-${team.id}`} className={isExpanded ? "bg-slate-50" : "hidden"}>
+                          <td colSpan={7} className="px-4 py-4 text-sm text-slate-700">
+                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                              <div>
+                                <div className="font-semibold text-slate-950">Members</div>
+                                <div>{team.memberNames}</div>
+                              </div>
+                              <div>
+                                <div className="font-semibold text-slate-950">Class</div>
+                                <div>{team.contestClassName}</div>
+                              </div>
+                              <div>
+                                <div className="font-semibold text-slate-950">Starting time</div>
+                                <div>{formatClock(team.startDT)}</div>
+                              </div>
+                              <div>
+                                <div className="font-semibold text-slate-950">Finish time</div>
+                                <div>{formatClock(team.finishDT)}</div>
+                              </div>
+                            </div>
+                            <div className="mt-3 text-slate-600">Elapsed: {formatElapsedTime(team.startDT, team.finishDT)}</div>
+                          </td>
+                        </tr>
+                      </React.Fragment>
+                    );
+                  })
                 ) : (
                   <tr>
-                    <td colSpan={5} className="px-4 py-6 text-sm text-slate-600">
-                      No teams match the current filter.
+                    <td colSpan={7} className="px-4 py-6 text-sm text-slate-600">
+                      No teams have results yet.
                     </td>
                   </tr>
                 )}
@@ -115,20 +166,5 @@ export default function ContestResultsClient({ contest, results }: Props) {
         </div>
       </div>
     </div>
-  );
-}
-
-function ResultsRow({ team, rank }: { team: ContestResultTeam; rank: number }) {
-  return (
-    <tr>
-      <td className="px-4 py-4 text-sm font-semibold text-slate-700">{rank}</td>
-      <td className="px-4 py-4">
-        <div className="font-medium text-slate-950">{team.name}</div>
-        <div className="text-sm text-slate-600">{team.memberNames}</div>
-      </td>
-      <td className="px-4 py-4 text-sm text-slate-700">{team.contestClassName}</td>
-      <td className="px-4 py-4 text-sm text-slate-700">{formatDuration(team.startDT, team.finishDT)}</td>
-      <td className="px-4 py-4 text-right text-sm font-semibold text-slate-950">{team.finalScore}</td>
-    </tr>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useOrganiserWorkspace } from "@/context/organiser/OrganiserProvider";
 import { colors, patterns } from "@/lib/styleConfig";
@@ -11,6 +12,8 @@ function formatDateTime(value: string) {
 
 export default function OrganiserDashboardClient() {
   const { status } = useAuth();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "open" | "closed">("all");
   const {
     organisations,
     contests,
@@ -45,12 +48,30 @@ export default function OrganiserDashboardClient() {
   const contestsForOrganisation = selectedOrganisation
     ? contests.filter((contest) => contest.organisationId === selectedOrganisation.id)
     : contests;
+  
+  // Filter contests based on search and open/closed status
+  const now = new Date();
+  const filteredContests = contestsForOrganisation.filter((contest) => {
+    const matchesSearch = (contest.name ?? "").toLowerCase().includes(searchQuery.toLowerCase());
+    const openTo = new Date(contest.openTo);
+    const openFrom = new Date(contest.openFrom);
+    
+    let matchesFilter = true;
+    if (filter === "open") {
+      matchesFilter = openFrom <= now && now < openTo;
+    } else if (filter === "closed") {
+      matchesFilter = now >= openTo;
+    }
+    
+    return matchesSearch && matchesFilter;
+  });
+  
   const selectedContest = contests.find((contest) => contest.id === selectedContestId) ?? contestsForOrganisation[0] ?? null;
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.08)]">
-        <div className="flex flex-col gap-4 border-b border-slate-200 px-6 py-6 lg:flex-row lg:items-start lg:justify-between lg:px-8">
+      <div className="overflow-hidden rounded-3xl border border-slate-300 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.08)]">
+        <div className="flex flex-col gap-4 border-b border-slate-300 px-6 py-6 lg:flex-row lg:items-start lg:justify-between lg:px-8">
           <div className="space-y-3">
             <p className={`text-sm font-semibold uppercase tracking-[0.22em] ${colors.text.muted}`}>Organiser</p>
             <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Event workspace</h1>
@@ -67,7 +88,7 @@ export default function OrganiserDashboardClient() {
         </div>
 
         <div className="grid gap-0 lg:grid-cols-[280px_minmax(0,1fr)]">
-          <aside className="border-b border-slate-200 bg-slate-50/80 p-6 lg:border-b-0 lg:border-r">
+          <aside className="border-b border-slate-300 bg-slate-50/80 p-6 lg:border-b-0 lg:border-r lg:border-slate-300">
             <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Organisations</h2>
             <div className="mt-4 space-y-2">
               {organisations.length > 0 ? (
@@ -82,7 +103,7 @@ export default function OrganiserDashboardClient() {
                       className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
                         active
                           ? "border-slate-950 bg-slate-950 text-white"
-                          : "border-slate-200 bg-white text-slate-900 hover:bg-slate-100"
+                          : "border-slate-300 bg-white text-slate-900 hover:bg-slate-100"
                       }`}
                     >
                       <div className="font-medium">{organisation.organisationName ?? "Unnamed organisation"}</div>
@@ -91,11 +112,11 @@ export default function OrganiserDashboardClient() {
                   );
                 })
               ) : loading ? (
-                <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-6 text-sm text-slate-500">
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-6 text-sm text-slate-500">
                   Loading organisations...
                 </div>
               ) : (
-                <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-6 text-sm text-slate-500">
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-6 text-sm text-slate-500">
                   No organiser organisations found.
                 </div>
               )}
@@ -109,13 +130,13 @@ export default function OrganiserDashboardClient() {
               </div>
             ) : null}
 
-            <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="flex flex-col gap-4 border-b border-slate-300 pb-6 lg:flex-row lg:items-end lg:justify-between">
               <div>
                 <h2 className="text-2xl font-semibold text-slate-950">
                   {selectedOrganisation?.organisationName ?? "Choose an organisation"}
                 </h2>
                 <p className={`mt-1 text-sm ${colors.text.secondary}`}>
-                  {contestsForOrganisation.length} contest{contestsForOrganisation.length === 1 ? "" : "s"} in this workspace
+                  {filteredContests.length} of {contestsForOrganisation.length} contest{contestsForOrganisation.length === 1 ? "" : "s"}
                 </p>
               </div>
 
@@ -139,9 +160,58 @@ export default function OrganiserDashboardClient() {
                   </Link>
                 </div>
 
+                {/* Search and Filter Controls */}
+                <div className="mb-6 space-y-3">
+                  <div>
+                    <input
+                      type="text"
+                      placeholder="Search contests by name..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm placeholder-slate-500 focus:border-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-950/20"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFilter("all")}
+                      className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                        filter === "all"
+                          ? "bg-slate-950 text-white"
+                          : "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
+                      }`}
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilter("open")}
+                      className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                        filter === "open"
+                          ? "bg-green-600 text-white"
+                          : "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
+                      }`}
+                    >
+                      Open
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilter("closed")}
+                      className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                        filter === "closed"
+                          ? "bg-red-600 text-white"
+                          : "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
+                      }`}
+                    >
+                      Closed
+                    </button>
+                  </div>
+                </div>
+
                 <div className="space-y-3">
-                  {contestsForOrganisation.length > 0 ? (
-                    contestsForOrganisation
+                  {filteredContests.length > 0 ? (
+                    filteredContests
                       .slice()
                       .sort((left, right) => new Date(right.openTo).getTime() - new Date(left.openTo).getTime())
                       .map((contest) => {
@@ -153,7 +223,7 @@ export default function OrganiserDashboardClient() {
                             className={`w-full rounded-3xl border p-5 text-left transition ${
                               active
                                 ? "border-slate-950 bg-slate-950 text-white"
-                                : "border-slate-200 bg-white text-slate-900 hover:border-slate-300 hover:bg-slate-50"
+                                : "border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50"
                             }`}
                           >
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -193,19 +263,19 @@ export default function OrganiserDashboardClient() {
                         );
                       })
                   ) : loading ? (
-                    <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-6 text-sm text-slate-500">
+                    <div className="rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-500">
                       Loading contests...
                     </div>
                   ) : (
-                    <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-6 text-sm text-slate-500">
-                      No contests found for the selected organisation.
+                    <div className="rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-500">
+                      No contests found{searchQuery ? " matching your search" : ""}.
                     </div>
                   )}
                 </div>
               </div>
 
               <div className="space-y-6">
-                <div className="rounded-3xl border border-slate-200 bg-slate-50/80 p-5">
+                <div className="rounded-3xl border border-slate-300 bg-slate-50/80 p-5">
                   <h3 className="text-lg font-semibold text-slate-950">Selected contest</h3>
                   {selectedContest ? (
                     <div className="mt-4 space-y-3 text-sm text-slate-700">
@@ -216,23 +286,13 @@ export default function OrganiserDashboardClient() {
                       <div>Open from: {formatDateTime(selectedContest.openFrom)}</div>
                       <div>Open to: {formatDateTime(selectedContest.openTo)}</div>
                       <div>Bonus per marking: {selectedContest.bonusPerMarking}</div>
-                      <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
-                        Next slice: add contest edit, classes, checkpoints, team management, print view, and results under this workspace.
-                      </div>
                     </div>
                   ) : (
                     <p className="mt-4 text-sm text-slate-600">Select a contest to inspect it.</p>
                   )}
                 </div>
 
-                <div className="rounded-3xl border border-slate-200 bg-white p-5">
-                  <h3 className="text-lg font-semibold text-slate-950">Implementation status</h3>
-                  <ul className="mt-4 space-y-2 text-sm text-slate-700">
-                    <li>Organizer API and workspace reducer are wired.</li>
-                    <li>Contest setup is ready to extend into CRUD.</li>
-                    <li>Checkpoint print and results views are next.</li>
-                  </ul>
-                </div>
+
               </div>
             </div>
           </section>
@@ -244,7 +304,7 @@ export default function OrganiserDashboardClient() {
 
 function StatCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-center">
+    <div className="rounded-2xl border border-slate-300 bg-white px-4 py-3 text-center">
       <div className="text-lg font-semibold text-slate-950">{value}</div>
       <div className="text-xs uppercase tracking-[0.16em] text-slate-500">{label}</div>
     </div>

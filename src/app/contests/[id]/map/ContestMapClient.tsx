@@ -296,8 +296,11 @@ export default function ContestMapClient({ contest }: Props) {
                 <div className="mt-3 space-y-2">
                   {visibleCheckPoints.length > 0 ? visibleCheckPoints.map((checkPoint) => (
                     <div key={checkPoint.id} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-                      <div className="font-medium text-slate-950">{checkPoint.cpCode || checkPoint.cpid}</div>
-                      <div>{typeLabels[checkPoint.checkPointType] ?? "Unknown"} · {checkPoint.score} pts</div>
+                      <div className="font-medium text-slate-950">
+                        <span className="text-xs text-slate-500 mr-2">Checkpoint name:</span>
+                        {checkPoint.cpCode || checkPoint.cpid}
+                      </div>
+                          <div>{typeLabels[checkPoint.checkPointType] ?? "Unknown"} · {checkPoint.score} pts</div>
                     </div>
                   )) : (
                     <div className="text-sm text-slate-600">No checkpoint data loaded.</div>
@@ -310,7 +313,10 @@ export default function ContestMapClient({ contest }: Props) {
                 <div className="mt-3 space-y-2 text-sm text-slate-700">
                   {teamActivation?.markings?.length ? teamActivation.markings.map((marking) => (
                     <div key={marking.id} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                      <div className="font-medium text-slate-950">{marking.checkPointCPCode || marking.checkPointCPID}</div>
+                      <div className="font-medium text-slate-950">
+                        <span className="text-xs text-slate-500 mr-2">Checkpoint name:</span>
+                        {marking.checkPointCPCode || marking.checkPointCPID}
+                      </div>
                       <div>{new Date(marking.dt).toLocaleString()}</div>
                       <div>{marking.lat && marking.lon ? `${marking.lat}, ${marking.lon}` : "No GPS captured"}</div>
                     </div>

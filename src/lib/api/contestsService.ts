@@ -1,7 +1,7 @@
 import type { ContestListItem, ContestDetails, ContestResults } from "@/types/api";
 import { requestJson } from "@/lib/api/transport";
 
-const BASE = "/Contests";
+const BASE = "/contests";
 
 export async function getContests(): Promise<ContestListItem[]> {
   return requestJson<ContestListItem[]>(`${BASE}`);

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useUserTeams } from "@/context/userTeams/UserTeamProvider";
 import { colors, patterns } from "@/lib/styleConfig";
@@ -29,9 +30,11 @@ function getTeamStatus(team: UserTeamListItem) {
 }
 
 export default function ContestDetailsClient({ contest }: Props) {
+  const router = useRouter();
   const { status: authStatus } = useAuth();
   const { teams, loading, error, loadTeams } = useUserTeams();
   const [showRegistration, setShowRegistration] = useState(false);
+  const [panelMode, setPanelMode] = useState<"register" | "my-teams">("register");
   const [resumeUserTeamId, setResumeUserTeamId] = useState<string | null>(null);
   const canViewResults = new Date(contest.openFrom) <= new Date();
 
@@ -54,6 +57,25 @@ export default function ContestDetailsClient({ contest }: Props) {
 
   const isAuthenticated = authStatus === "authenticated";
 
+  function openRegistrationPanel(mode: "register" | "my-teams") {
+    setPanelMode(mode);
+    setShowRegistration(true);
+  }
+
+  function toggleRegistrationPanel(mode: "register" | "my-teams") {
+    setPanelMode(mode);
+    setShowRegistration((current) => !current);
+  }
+
+  function handleMyTeamsClick() {
+    if (isAuthenticated) {
+      router.push(`/contests/${contest.id}/my-teams`);
+      return;
+    }
+
+    openRegistrationPanel("my-teams");
+  }
+
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.08)]">
@@ -72,31 +94,44 @@ export default function ContestDetailsClient({ contest }: Props) {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {resumeUserTeamId ? (
-              <Link href={`/contests/${contest.id}/teams/${resumeUserTeamId}`} className={patterns.buttonPrimary}>
-                Resume live dashboard
-              </Link>
-            ) : null}
-            <button
-              type="button"
-              aria-expanded={showRegistration}
-              aria-controls="contest-registration-panel"
-              onClick={() => setShowRegistration((current) => !current)}
-              className={patterns.buttonSecondary}
-            >
-              Register...
-            </button>
-            {canViewResults ? (
-              <Link href={`/contests/${contest.id}/results`} className={patterns.buttonSecondary}>
-                Results
-              </Link>
-            ) : null}
-            <Link href={`/contests/${contest.id}/map`} className={patterns.buttonSecondary}>
-              Map
-            </Link>
-            <Link href={`/contests/${contest.id}/my-teams`} className={patterns.buttonSecondary}>
-              My teams
-            </Link>
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href={`/contests/${contest.id}/map`} className="rounded-full border border-slate-300 bg-white px-6 py-3 text-base font-semibold text-slate-950 transition hover:bg-slate-50 hover:border-slate-400 shadow-sm">
+                  Map
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleMyTeamsClick}
+                  className="rounded-full border border-slate-300 bg-white px-6 py-3 text-base font-semibold text-slate-950 transition hover:bg-slate-50 hover:border-slate-400 shadow-sm"
+                >
+                  My teams
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={showRegistration}
+                  aria-controls="contest-registration-panel"
+                  onClick={() => toggleRegistrationPanel("register")}
+                  className="rounded-full border border-slate-300 bg-white px-6 py-3 text-base font-semibold text-slate-950 transition hover:bg-slate-50 hover:border-slate-400 shadow-sm"
+                >
+                  Register...
+                </button>
+              </div>
+
+              {(resumeUserTeamId || canViewResults) && (
+                <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-2">
+                  {resumeUserTeamId ? (
+                    <Link href={`/contests/${contest.id}/teams/${resumeUserTeamId}`} className="rounded-full bg-slate-950 px-6 py-3 text-base font-semibold text-white transition hover:bg-slate-800 shadow-md">
+                      Resume live dashboard{resumeTeam ? ` for ${resumeTeam.teamName}` : ""}
+                    </Link>
+                  ) : null}
+                  {canViewResults ? (
+                    <Link href={`/contests/${contest.id}/results`} className="rounded-full border border-slate-300 bg-white px-6 py-3 text-base font-semibold text-slate-950 transition hover:bg-slate-50 hover:border-slate-400 shadow-sm">
+                      Results
+                    </Link>
+                  ) : null}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -107,9 +142,13 @@ export default function ContestDetailsClient({ contest }: Props) {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="mb-4">
-                <h2 className="text-lg font-semibold text-slate-950">Enter event</h2>
+                <h2 className="text-lg font-semibold text-slate-950">
+                  {panelMode === "my-teams" ? "View your teams" : "Enter event"}
+                </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  Register a team for this contest and keep the entry available from the same page.
+                  {panelMode === "my-teams"
+                    ? "Sign in to see the teams you already have in this contest."
+                    : "Register a team for this contest and keep the entry available from the same page."}
                 </p>
               </div>
 
@@ -119,11 +158,15 @@ export default function ContestDetailsClient({ contest }: Props) {
                 </div>
               ) : null}
 
-              {isAuthenticated ? (
+              {isAuthenticated ? panelMode === "register" ? (
                 <RegisterForm contest={contest} />
               ) : (
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                  You are signed in. Use the My teams button above to open your team list.
+                </div>
+              ) : (
                 <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                  Sign in to register a team for this event.
+                  {panelMode === "my-teams" ? "Sign in to view your teams for this event." : "Sign in to register a team for this event."}
                   <div className="mt-3">
                     <Link href={`/login?next=${encodeURIComponent(`/contests/${contest.id}`)}`} className="font-semibold underline underline-offset-4">
                       Go to login
@@ -209,7 +252,15 @@ export default function ContestDetailsClient({ contest }: Props) {
                             <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}>{status.label}</span>
                           </td>
                           <td className="px-4 py-4 text-right">
-                            <Link href={`/contests/${contest.id}/teams/${team.id}`} className="text-sm font-semibold text-slate-950 underline underline-offset-4">
+                            <Link
+                              href={`/contests/${contest.id}/teams/${team.id}`}
+                              onClick={() => {
+                                try {
+                                  window.localStorage.setItem(`userteam:${contest.id}`, team.id);
+                                } catch {}
+                              }}
+                              className="text-sm font-semibold text-slate-950 underline underline-offset-4"
+                            >
                               Open
                             </Link>
                           </td>

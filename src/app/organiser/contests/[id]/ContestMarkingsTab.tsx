@@ -175,9 +175,12 @@ export function ContestMarkingsTab({ contestId }: { contestId: string }) {
               <div className="flex justify-between items-start">
                 <div className="flex-1">
                   <div className="flex items-center gap-3">
-                    <h4 className="text-lg font-semibold text-gray-900">{marking.checkPointCPCode}</h4>
+                    <h4 className="text-lg font-semibold text-gray-900">
+                      <span className="text-xs text-gray-500 mr-2">Checkpoint name:</span>
+                      {marking.checkPointCPCode}
+                    </h4>
                     <span className="text-sm px-2 py-1 bg-blue-100 text-blue-700 rounded">
-                      {marking.checkPointCPID}
+                      ID: {marking.checkPointCPID}
                     </span>
                     <span className="text-sm px-2 py-1 bg-green-100 text-green-700 rounded">
                       Score: {marking.score}

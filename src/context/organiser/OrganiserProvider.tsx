@@ -30,8 +30,8 @@ import {
   createOrganiserMarking,
   updateOrganiserMarking,
   deleteOrganiserMarking,
-  getOrganiserResults,
 } from "@/lib/api/organiserService";
+import { getContestResults } from "@/lib/api/contestsService";
 import {
   initialOrganiserWorkspaceState,
   organiserReducer,
@@ -503,7 +503,7 @@ export function OrganiserProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: "results/loading" });
 
     try {
-      const results = await getOrganiserResults(contestId);
+      const results = await getContestResults(contestId);
       dispatch({ type: "results/success", results });
     } catch (error) {
       dispatch({ type: "results/error", message: error instanceof Error ? error.message : "Failed to load results" });
