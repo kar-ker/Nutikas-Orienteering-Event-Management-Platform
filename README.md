@@ -4,7 +4,7 @@ Deployed app: [https://kerkaa-nutikas-react-app.proxy.itcollege.ee](https://kerk
 
 ## Getting Started
 
-First, run the development server:
+First off, run the development server:
 
 ```bash
 npm run dev
