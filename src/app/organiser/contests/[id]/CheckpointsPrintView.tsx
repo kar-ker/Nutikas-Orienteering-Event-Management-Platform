@@ -116,7 +116,7 @@ export function CheckpointsPrintView({ contestId }: { contestId: string }) {
             >
               <div className="mb-3">
                 <h4 className="text-lg font-bold text-gray-900">{checkpoint.cpid}</h4>
-                <p className="text-sm text-gray-600 mt-1">CP code: {checkpoint.cpCode}</p>
+                <p className="text-sm text-gray-600 mt-1">Checkpoint name: {checkpoint.cpCode}</p>
               </div>
 
               <div className="flex justify-center my-4">

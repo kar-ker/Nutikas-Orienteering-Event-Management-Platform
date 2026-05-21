@@ -16,8 +16,8 @@ interface CheckpointForm {
   cpCode: string;
   checkPointType: number;
   score: number;
-  lat: string | null;
-  lon: string | null;
+  lat: string;
+  lon: string;
 }
 
 export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
@@ -31,9 +31,10 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
     cpCode: "",
     checkPointType: 1,
     score: 0,
-    lat: null,
-    lon: null,
+    lat: "",
+    lon: "",
   });
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -42,13 +43,21 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
   }, [contestId, loadCheckpoints]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value, type } = e.target;
-    const parsedValue = type === "number" ? parseFloat(value) : value || null;
+    const { name, value, type } = e.target as HTMLInputElement | HTMLSelectElement;
+
+    const parsedValue: any = (() => {
+      if (name === "checkPointType" || name === "score" || type === "number") {
+        return Number(value);
+      }
+      // keep empty strings as empty strings for controlled inputs
+      return value;
+    })();
 
     setForm((prev) => ({
       ...prev,
       [name]: parsedValue,
     }));
+    if (name === "cpCode" && validationError) setValidationError(null);
   };
 
   const resetForm = () => {
@@ -57,12 +66,13 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
       cpCode: "",
       checkPointType: 1,
       score: 0,
-      lat: null,
-      lon: null,
+      lat: "",
+      lon: "",
     });
     setEditingId(null);
     setShowForm(false);
     setSubmitError(null);
+    setValidationError(null);
   };
 
   const handleEdit = (cp: typeof checkpoints[0]) => {
@@ -71,8 +81,8 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
       cpCode: cp.cpCode,
       checkPointType: cp.checkPointType,
       score: cp.score,
-      lat: cp.lat || null,
-      lon: cp.lon || null,
+      lat: cp.lat || "",
+      lon: cp.lon || "",
     });
     setEditingId(cp.id);
     setShowForm(true);
@@ -82,15 +92,21 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
     e.preventDefault();
     setSubmitError(null);
     setIsSubmitting(true);
+    if (!form.cpCode || !form.cpCode.trim()) {
+      setValidationError("Checkpoint name is required");
+      setIsSubmitting(false);
+      return;
+    }
 
+    setValidationError(null);
     try {
       const body: OrganiserCheckpointUpsertRequest = {
         cpid: form.cpid,
         cpCode: form.cpCode,
         checkPointType: form.checkPointType,
         score: form.score,
-        lat: form.lat,
-        lon: form.lon,
+        lat: form.lat || null,
+        lon: form.lon || null,
       };
 
       if (editingId) {
@@ -128,9 +144,9 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
 
   return (
     <div className="space-y-4">
-      {(checkpointsError || submitError) && (
+      {(checkpointsError || submitError || validationError) && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700">
-          {checkpointsError || submitError}
+          {checkpointsError || submitError || validationError}
         </div>
       )}
 
@@ -168,6 +184,7 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
                   value={form.cpCode}
                   onChange={handleInputChange}
                   placeholder="e.g., 1"
+                  required
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
@@ -276,7 +293,7 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
                     </span>
                   </div>
                   <div className="mt-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm text-gray-600">
-                    <div>CP code: {cp.cpCode}</div>
+                    <div>Checkpoint name: {cp.cpCode}</div>
                     <div>Score: {cp.score}</div>
                     {cp.lat && <div>Lat: {cp.lat}</div>}
                     {cp.lon && <div>Lon: {cp.lon}</div>}
