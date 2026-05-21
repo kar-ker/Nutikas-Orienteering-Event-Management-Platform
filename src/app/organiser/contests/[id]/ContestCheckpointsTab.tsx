@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import { useOrganiserWorkspace } from "@/context/organiser/OrganiserProvider";
 import type { OrganiserCheckpointUpsertRequest } from "@/types/api";
 
@@ -41,6 +42,68 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
   useEffect(() => {
     void loadCheckpoints(contestId);
   }, [contestId, loadCheckpoints]);
+
+  const [selected, setSelected] = useState<typeof checkpoints[0] | null>(null);
+  const [showModal, setShowModal] = useState(false);
+  const modalQrRef = useRef<SVGElement | null>(null);
+  const [showQrView, setShowQrView] = useState(true);
+  const [printSize, setPrintSize] = useState<'small' | 'large'>('small');
+
+  const sorted = [...checkpoints].sort((a, b) => {
+    const typePriority = (t: number) => {
+      if (t === 3) return 0; // Start
+      if (t === 2) return 1; // Finish
+      if (t === 1) return 2; // Regular
+      return 3;
+    };
+
+    const pa = typePriority(a.checkPointType);
+    const pb = typePriority(b.checkPointType);
+
+    if (pa !== pb) return pa - pb;
+
+    return (a.cpid || "").toString().localeCompare((b.cpid || "").toString());
+  });
+
+  const handleOpen = (cp: typeof checkpoints[0]) => {
+    setSelected(cp);
+    setShowModal(true);
+  };
+
+  const printSingle = (cp: typeof checkpoints[0], size = 300) => {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) return;
+
+    const svgHtml = modalQrRef.current ? modalQrRef.current.outerHTML : null;
+    const qrHtml = svgHtml
+      ? svgHtml.replace(/width="\d+"/g, `width="${size}"`).replace(/height="\d+"/g, `height="${size}"`)
+      : `<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${size}\" height=\"${size}\"></svg>`;
+
+    const html = `
+      <html>
+        <head>
+          <title>Print checkpoint ${cp.cpid}</title>
+          <style>
+            body { font-family: Arial, sans-serif; margin: 0; padding: 40px; display:flex; align-items:center; justify-content:center; }
+            .box { text-align:center; }
+            .code { margin-top: 20px; font-size: 28px; font-weight:600; }
+          </style>
+        </head>
+        <body>
+          <div class="box">
+            <div class="name" style="font-size:32px;font-weight:600;margin-bottom:20px">${cp.cpCode || cp.cpid}</div>
+            ${qrHtml}
+            <div class="code">Code: ${cp.cpid}</div>
+          </div>
+        </body>
+      </html>
+    `;
+
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.print();
+  };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target as HTMLInputElement | HTMLSelectElement;
@@ -143,7 +206,7 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="px-6 py-4 space-y-4">
       {(checkpointsError || submitError || validationError) && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700">
           {checkpointsError || submitError || validationError}
@@ -280,52 +343,138 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
         </button>
       )}
 
-      <div className="space-y-2">
-        {checkpoints.length > 0 ? (
-          checkpoints.map((cp) => (
-            <div key={cp.id} className="bg-gray-50 rounded-lg border border-gray-200 p-4">
-              <div className="flex justify-between items-start">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3">
-                    <h4 className="text-lg font-semibold text-gray-900">{cp.cpid}</h4>
-                    <span className="text-sm px-2 py-1 bg-blue-100 text-blue-700 rounded">
-                      {checkpointTypeLabels[cp.checkPointType] ?? `Type ${cp.checkPointType}`}
-                    </span>
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm text-gray-600">
-                    <div>Checkpoint name: {cp.cpCode}</div>
-                    <div>Score: {cp.score}</div>
-                    {cp.lat && <div>Lat: {cp.lat}</div>}
-                    {cp.lon && <div>Lon: {cp.lon}</div>}
-                    <div className="text-gray-500 font-mono text-xs">ID: {cp.id.slice(0, 8)}...</div>
-                  </div>
-                </div>
+      <div className="flex items-center gap-3">
+        <div className="text-sm text-gray-700 font-medium">View:</div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setShowQrView(true)}
+            className={`px-3 py-1 rounded ${showQrView ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}
+          >
+            QR view
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowQrView(false)}
+            className={`px-3 py-1 rounded ${!showQrView ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}
+          >
+            Text list
+          </button>
+        </div>
+      </div>
 
-                <div className="flex gap-2 ml-4">
-                  <button
-                    onClick={() => handleEdit(cp)}
-                    disabled={isSubmitting}
-                    className="px-3 py-1 text-sm bg-blue-100 text-blue-700 rounded hover:bg-blue-200 disabled:opacity-50 transition-colors"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(cp.id)}
-                    disabled={isSubmitting}
-                    className="px-3 py-1 text-sm bg-red-100 text-red-700 rounded hover:bg-red-200 disabled:opacity-50 transition-colors"
-                  >
-                    Delete
-                  </button>
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+        {sorted.length > 0 ? (
+          showQrView ? (
+            sorted.map((cp) => (
+              <div
+                key={cp.id}
+                className="bg-white rounded-lg border border-gray-200 p-4 text-center cursor-pointer hover:shadow-md"
+                onClick={() => handleOpen(cp)}
+              >
+                <div className="mb-2 text-sm text-gray-700 font-medium">{cp.cpCode}</div>
+                <div className="flex justify-center">
+                  <QRCodeSVG value={cp.cpid} size={120} level="H" includeMargin={false} className="inline-block" />
                 </div>
+                <div className="mt-3 text-xs text-gray-600">Code: {cp.cpid}</div>
               </div>
+            ))
+          ) : (
+            <div className="col-span-full space-y-3">
+              {sorted.map((cp) => (
+                <div key={cp.id} className="w-full bg-white rounded-lg border border-gray-200 p-4 hover:shadow-sm">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                    <div className="md:col-span-4">
+                      <div className="text-lg font-semibold text-gray-900">{cp.cpCode || cp.cpid}</div>
+                      <div className="text-xs text-gray-600 mt-1">Code: {cp.cpid}</div>
+                    </div>
+
+                    <div className="md:col-span-2 text-sm text-gray-700">
+                      <span className="font-medium">Type:</span> {checkpointTypeLabels[cp.checkPointType] ?? `Type ${cp.checkPointType}`}
+                    </div>
+
+                    <div className="md:col-span-2 text-sm text-gray-700">
+                      <span className="font-medium">Score:</span> {cp.score}
+                    </div>
+
+                    <div className="md:col-span-2 text-sm text-gray-700">
+                      {cp.lat && cp.lon ? (
+                        <>
+                          <span className="font-medium">Lat:</span> {cp.lat} <span className="font-medium">Lon:</span> {cp.lon}
+                        </>
+                      ) : cp.lat ? (
+                        <>
+                          <span className="font-medium">Lat:</span> {cp.lat}
+                        </>
+                      ) : cp.lon ? (
+                        <>
+                          <span className="font-medium">Lon:</span> {cp.lon}
+                        </>
+                      ) : null}
+                    </div>
+
+                    <div className="md:col-span-1 flex items-center justify-end gap-2">
+                      <button onClick={() => handleEdit(cp)} className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm">Edit</button>
+                      <button onClick={() => handleDelete(cp.id)} className="px-3 py-1 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 text-sm">Delete</button>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
-          ))
+          )
         ) : (
-          <div className="text-center py-8 text-gray-500 bg-gray-50 rounded-lg border border-gray-200">
+          <div className="text-center py-8 text-gray-500 bg-gray-50 rounded-lg border border-gray-200 col-span-full">
             No checkpoints yet. Create one to get started.
           </div>
         )}
       </div>
+
+      {showModal && selected ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold">{selected.cpCode || selected.cpid}</h3>
+              <button onClick={() => setShowModal(false)} className="px-3 py-1 bg-gray-200 rounded hover:bg-gray-300">
+                Close
+              </button>
+            </div>
+
+            <div className="flex justify-center my-6">
+              <div className="modal-qrcode" ref={(el) => { if (el) modalQrRef.current = el.querySelector('svg'); }}>
+                <QRCodeSVG value={selected.cpid} size={300} level="H" includeMargin={false} />
+              </div>
+            </div>
+
+            <div className="text-center text-sm text-gray-600 mb-6">Code: {selected.cpid}</div>
+
+            <div className="space-y-3 border-t border-gray-200 pt-4">
+              <div className="text-sm text-gray-700 font-medium">Print Size:</div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPrintSize('small')}
+                  className={`px-3 py-1 rounded flex-1 ${printSize === 'small' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}
+                >
+                  Small (300px)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintSize('large')}
+                  className={`px-3 py-1 rounded flex-1 ${printSize === 'large' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}
+                >
+                  Large (500px)
+                </button>
+              </div>
+              <button
+                onClick={() => printSingle(selected, printSize === 'large' ? 500 : 300)}
+                className="w-full px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium"
+              >
+                Print
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

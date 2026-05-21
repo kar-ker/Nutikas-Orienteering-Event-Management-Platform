@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useOrganiserWorkspace } from "@/context/organiser/OrganiserProvider";
 
@@ -72,6 +72,8 @@ export function CheckpointsPrintView({ contestId }: { contestId: string }) {
     }
   };
 
+
+
   if (checkpointsLoading && !checkpoints.length) {
     return <div className="text-center py-8 text-gray-500">Loading checkpoints...</div>;
   }
@@ -93,65 +95,57 @@ export function CheckpointsPrintView({ contestId }: { contestId: string }) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex gap-2 items-center">
-        <button
-          onClick={handlePrint}
-          className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
-        >
-          Print QR Codes
-        </button>
-        <p className="text-sm text-gray-600">
-          {checkpoints.length} checkpoint{checkpoints.length === 1 ? "" : "s"} ready to print
-        </p>
-      </div>
-
-      <div className="bg-white rounded-lg border border-gray-200 p-4">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Print Preview</h3>
-        <div ref={printableAreaRef} className="grid grid-cols-2 gap-4 md:gap-6">
-          {checkpoints.map((checkpoint) => (
-            <div
-              key={checkpoint.id}
-              className="border-2 border-gray-300 rounded-lg p-4 text-center bg-white"
-            >
-              <div className="mb-3">
-                <h4 className="text-lg font-bold text-gray-900">{checkpoint.cpid}</h4>
-                <p className="text-sm text-gray-600 mt-1">Checkpoint name: {checkpoint.cpCode}</p>
-              </div>
-
-              <div className="flex justify-center my-4">
-                <QRCodeSVG
-                  value={checkpoint.cpid}
-                  size={150}
-                  level="H"
-                  includeMargin={true}
-                  className="border border-gray-300"
-                />
-              </div>
-
-              <div className="text-xs text-gray-500 space-y-1 pt-3 border-t border-gray-200">
-                <p>
-                  <span className="font-medium">Type:</span> {checkpointTypeLabels[checkpoint.checkPointType] ?? `Type ${checkpoint.checkPointType}`}
-                </p>
-                <p>
-                  <span className="font-medium">Score:</span> {checkpoint.score}
-                </p>
-                {checkpoint.lat && <p>Lat: {checkpoint.lat}</p>}
-                {checkpoint.lon && <p>Lon: {checkpoint.lon}</p>}
-              </div>
-            </div>
-          ))}
+    <div className="px-6 py-4">
+      <div className="space-y-4">
+        <div className="flex gap-4 items-center">
+          <button
+            onClick={handlePrint}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium whitespace-nowrap"
+          >
+            Print QR Codes
+          </button>
+          <p className="text-sm text-gray-600">
+            {checkpoints.length} checkpoint{checkpoints.length === 1 ? "" : "s"} ready to print
+          </p>
         </div>
-      </div>
 
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-blue-900">
-        <p className="font-medium mb-2">Printing Tips:</p>
-        <ul className="list-disc list-inside space-y-1 text-sm">
-          <li>Print in color for best QR code scanning</li>
-          <li>Use the print preview to ensure proper layout</li>
-          <li>Cut out each checkpoint along the borders</li>
-          <li>Laminate for weather resistance if outdoors</li>
-        </ul>
+        <div className="bg-white rounded-lg border border-gray-200 p-4">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Print Preview</h3>
+          <div ref={printableAreaRef} className="grid grid-cols-3 md:grid-cols-4 gap-3">
+            {checkpoints.map((checkpoint) => (
+              <div
+                key={checkpoint.id}
+                className="bg-white rounded-lg border border-gray-200 p-2 text-center hover:shadow-md"
+              >
+                <div className="mb-1">
+                  <h4 className="text-xs font-medium text-gray-700 truncate">{checkpoint.cpCode || checkpoint.cpid}</h4>
+                </div>
+
+                <div className="flex justify-center">
+                  <QRCodeSVG
+                    value={checkpoint.cpid}
+                    size={120}
+                    level="H"
+                    includeMargin={false}
+                    className="inline-block"
+                  />
+                </div>
+
+                <div className="mt-1 text-xs text-gray-600 truncate">Code: {checkpoint.cpid}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-blue-900">
+          <p className="font-medium mb-2">Printing Tips:</p>
+          <ul className="list-disc list-inside space-y-1 text-sm">
+            <li>Print in color for best QR code scanning</li>
+            <li>Use the print preview to ensure proper layout</li>
+            <li>Cut out each checkpoint along the borders</li>
+            <li>Laminate for weather resistance if outdoors</li>
+          </ul>
+        </div>
       </div>
     </div>
   );
