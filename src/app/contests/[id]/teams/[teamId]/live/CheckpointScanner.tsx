@@ -2,10 +2,15 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Html5Qrcode, type Html5QrcodeCameraDevice } from "html5-qrcode";
+import { Html5Qrcode } from "html5-qrcode";
 import { useUserTeamLive } from "@/context/userTeams/UserTeamLiveProvider";
 import { StatusBanner } from "@/components/ui/StatusBanner";
 import { colors, patterns } from "@/lib/styleConfig";
+
+type Html5QrcodeCameraDevice = {
+  id: string;
+  label: string;
+};
 
 type ScanMessage = {
   text: string | null;

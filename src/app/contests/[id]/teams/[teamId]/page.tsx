@@ -1,9 +1,8 @@
-import React from "react";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import LiveDashboard from "./live/LiveDashboard";
 import { colors } from "@/lib/styleConfig";
 
-export default async function TeamPage({ params }: { params: Promise<{ id: string; teamId: string }> }) {
+export default async function TeamLivePage({ params }: { params: Promise<{ id: string; teamId: string }> }) {
   const { teamId } = await params;
 
   return (

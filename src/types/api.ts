@@ -78,6 +78,181 @@ export type ContestResults = {
   teams: ContestResultTeam[];
 };
 
+export type OrganisationItem = {
+  id: string;
+  organisationName: string | null;
+};
+
+export type OrganiserContestDetails = {
+  id: string;
+  name: string | null;
+  visibleFrom: string;
+  openFrom: string;
+  openTo: string;
+  bonusTimeStart?: string | null;
+  bonusTimeEnd?: string | null;
+  bonusPerMarking: number;
+  organisationId: string;
+  organisationName: string | null;
+};
+
+export type OrganiserContestUpsertRequest = {
+  name: string;
+  visibleFrom: string;
+  openFrom: string;
+  openTo: string;
+  bonusTimeStart?: string | null;
+  bonusTimeEnd?: string | null;
+  bonusPerMarking: number;
+  organisationId: string;
+};
+
+export type OrganiserContestClass = {
+  id: string;
+  contestId: string;
+  name: string;
+  orderNr: number;
+  duration: number; // seconds
+  maxDuration?: number | null; // seconds
+  overDurationUnit: number;
+  overDurationPenalty: number;
+};
+
+export type OrganiserContestClassUpsertRequest = {
+  name: string;
+  orderNr: number;
+  duration: number;
+  maxDuration?: number | null;
+  overDurationUnit: number;
+  overDurationPenalty: number;
+};
+
+export type OrganiserCheckpoint = {
+  id: string;
+  contestId: string;
+  cpid: string;
+  cpCode: string;
+  checkPointType: number;
+  score: number;
+  lat?: string | null;
+  lon?: string | null;
+};
+
+export type OrganiserCheckpointUpsertRequest = {
+  cpid: string;
+  cpCode: string;
+  checkPointType: number;
+  score: number;
+  lat?: string | null;
+  lon?: string | null;
+};
+
+// Organiser related types
+export type OrganiserTeamMember = {
+  userTeamId: string;
+  userId: string;
+  email: string | null;
+};
+
+export type OrganiserTeamDetails = {
+  id: string;
+  name: string | null;
+  memberNames: string | null;
+  contestId: string;
+  contestClassId: string;
+  contestClassName: string | null;
+  createdDT: string;
+  startDT: string | null;
+  finishDT: string | null;
+  score: number;
+  bonus: number;
+  penalty: number;
+  finalScore: number;
+  members: OrganiserTeamMember[];
+};
+
+export type OrganiserTeamUpsertRequest = {
+  name: string;
+  memberNames: string;
+  contestClassId: string;
+  startDT?: string | null;
+  finishDT?: string | null;
+  score: number;
+  bonus: number;
+  penalty: number;
+  finalScore: number;
+};
+
+export type OrganiserUserTeamItem = {
+  id: string;
+  userId: string;
+  email: string | null;
+  teamId: string;
+};
+
+export type OrganiserAddUserTeamRequest = {
+  email: string;
+};
+
+export type OrganiserMarkingListItem = {
+  id: string;
+  dt: string;
+  markingType: number;
+  score: number;
+  lat: string | null;
+  lon: string | null;
+  checkPointId: string;
+  checkPointCPID: string | null;
+  checkPointCPCode: string | null;
+  checkPointType: number;
+  userTeamId: string;
+  teamId: string;
+  teamName: string | null;
+};
+
+export type OrganiserMarkingDetails = {
+  id: string;
+  dt: string;
+  markingType: number;
+  score: number;
+  lat: string | null;
+  lon: string | null;
+  checkPointId: string;
+  checkPointCPID: string | null;
+  checkPointCPCode: string | null;
+  checkPointType: number;
+  userTeamId: string;
+  teamId: string;
+  teamName: string | null;
+  contestId: string;
+  contestName: string | null;
+};
+
+export type OrganiserMarkingCreateRequest = {
+  checkPointId: string;
+  dt?: string;
+  lat?: string | null;
+  lon?: string | null;
+};
+
+export type OrganiserMarkingUpdateRequest = {
+  dt: string;
+  lat?: string | null;
+  lon?: string | null;
+  markingType: number;
+  score: number;
+  checkPointId: string;
+  userTeamId: string;
+};
+
+export type PagedResponse<T> = {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+};
+
 export type UserTeamListItem = {
   id: string; // userTeam id
   teamId: string;

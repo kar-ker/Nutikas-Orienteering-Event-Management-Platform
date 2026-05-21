@@ -7,6 +7,7 @@ import { colors } from "@/lib/styleConfig";
 
 const authLinks = [
   { href: "/contests", label: "Contests" },
+  { href: "/organiser", label: "Organiser" },
 ];
 
 const publicLinks = [
