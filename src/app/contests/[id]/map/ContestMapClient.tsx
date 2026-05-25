@@ -7,6 +7,7 @@ import { useUserTeams } from "@/context/userTeams/UserTeamProvider";
 import { useUserTeamLive } from "@/context/userTeams/UserTeamLiveProvider";
 import { useContext } from "react";
 import { OrganiserContext } from "@/context/organiser/OrganiserProvider";
+import { getOrganiserContests, getOrganiserTeams, getOrganiserMarkings, getOrganiserCheckpoints } from "@/lib/api/organiserService";
 import { LeafletMap } from "@/components/LeafletMap";
 import { colors, patterns } from "@/lib/styleConfig";
 import type { ContestDetails, UserTeamActivation } from "@/types/api";
@@ -14,70 +15,105 @@ import type { ContestDetails, UserTeamActivation } from "@/types/api";
 type Props = {
   contest: ContestDetails;
 };
-
-type TrackPoint = {
-  lat: number;
-  lon: number;
-  label: string;
-  type: number;
-};
-
-type CheckpointData = {
-  id: string;
-  lat: string | null | undefined;
-  lon: string | null | undefined;
-  label: string;
-  type: number;
-  score: number;
-};
-
-const typeLabels: Record<number, string> = {
-  1: "Regular",
-  2: "Finish",
-  3: "Start",
-  4: "No score",
-};
-
-function parsePoint(lat?: string | null, lon?: string | null) {
-  const parsedLat = Number.parseFloat(lat ?? "");
-  const parsedLon = Number.parseFloat(lon ?? "");
-
-  if (Number.isNaN(parsedLat) || Number.isNaN(parsedLon)) {
-    return null;
-  }
-
-  return { lat: parsedLat, lon: parsedLon };
-}
-
-
-
 export default function ContestMapClient({ contest }: Props) {
+  // Local types
+  type TeamOption = { id: string; label: string };
+  type CheckpointData = { id: string; lat: number | string; lon: number | string; label: string; type: number; score: number };
+  type TrackPoint = { lat: number; lon: number; label: string; type: number };
+
+  // Hooks / contexts
   const { session } = useAuth();
   const { teams, loadTeams } = useUserTeams();
   const { activation: liveActivation, getActivation } = useUserTeamLive();
-  
-  // Safely access organiser context if available
   const organiserContext = useContext(OrganiserContext);
-  
+
+  // Local UI state
+  const [localOrganizer, setLocalOrganizer] = useState<boolean | null>(null);
+  const [localTeams, setLocalTeams] = useState<TeamOption[] | null>(null);
+  const [selectedTeamId, setSelectedTeamId] = useState<string>("");
   const [checkPoints, setCheckPoints] = useState<CheckpointData[]>([]);
+  const [checkpointsLoading, setCheckpointsLoading] = useState<boolean>(false);
   const [checkpointError, setCheckpointError] = useState<string | null>(null);
   const [teamActivation, setTeamActivation] = useState<UserTeamActivation | null>(null);
-  const [selectedTeamId, setSelectedTeamId] = useState("");
   const [activeTypes, setActiveTypes] = useState<Record<number, boolean>>({ 1: true, 2: true, 3: true, 4: true });
-  const [showTrack, setShowTrack] = useState(true);
-  const [checkpointsLoading, setCheckpointsLoading] = useState(false);
+  const [showTrack, setShowTrack] = useState<boolean>(true);
+
+  // Helpers
+  const parsePoint = (lat: number | string | null | undefined, lon: number | string | null | undefined) => {
+    const la = Number(lat as any);
+    const lo = Number(lon as any);
+    if (Number.isFinite(la) && Number.isFinite(lo)) return { lat: la, lon: lo };
+    return null;
+  };
+
+  const typeLabels: Record<number, string> = {
+    1: "Regular",
+    2: "Finish",
+    3: "Start",
+    4: "No score",
+  };
 
   // Derive organizer view from organiser context availability and access
   const isOrganizerView = useMemo(() => {
-    if (!organiserContext) return false;
-    return organiserContext.contests && organiserContext.contests.length > 0;
-  }, [organiserContext]);
+    if (organiserContext) return organiserContext.contests && organiserContext.contests.length > 0;
+    return localOrganizer === true;
+  }, [organiserContext, localOrganizer]);
 
   // Available teams based on user role
-  const availableTeams = useMemo(
-    () => (isOrganizerView && organiserContext ? organiserContext.workspace.teams : teams),
-    [isOrganizerView, organiserContext, teams]
-  );
+  const availableTeams = useMemo<TeamOption[]>(() => {
+    if (isOrganizerView) {
+      // Prefer organiserContext teams when provider exists, otherwise use locally loaded organiser teams
+      const orgTeams = organiserContext?.teams?.map((team) => ({ id: team.id, label: team.name || team.memberNames || "Unnamed team" }));
+      return orgTeams ?? localTeams ?? [];
+    }
+
+    return teams?.map((team) => ({
+      id: team.id,
+      label: team.teamName,
+    })) ?? [];
+  }, [isOrganizerView, organiserContext?.teams, teams, localTeams]);
+
+  // Probe organiser access when provider isn't mounted and load organiser teams locally
+  useEffect(() => {
+    if (organiserContext) return;
+    if (!session?.token) {
+      setLocalOrganizer(false);
+      return;
+    }
+
+    let mounted = true;
+    // Default to loading state (null) while probing
+    setLocalOrganizer(null);
+
+    void getOrganiserContests()
+      .then((contests) => {
+        if (!mounted) return;
+        if (contests && contests.length > 0) {
+          setLocalOrganizer(true);
+          // Load organiser teams for this contest into localTeams
+          void getOrganiserTeams(contest.id)
+            .then((orgTeams) => {
+              if (!mounted) return;
+              const mapped = orgTeams.map((t) => ({ id: t.id, label: t.name || t.memberNames || "Unnamed team" }));
+              setLocalTeams(mapped);
+            })
+            .catch(() => {
+              if (!mounted) return;
+              setLocalTeams([]);
+            });
+        } else {
+          setLocalOrganizer(false);
+        }
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setLocalOrganizer(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [organiserContext, session?.token, contest.id]);
 
   // Set default selected team when available teams change
   useEffect(() => {
@@ -106,38 +142,54 @@ export default function ContestMapClient({ contest }: Props) {
   // Load checkpoints based on user role
   useEffect(() => {
     if (!session?.token || !contest.id) {
-      setCheckpointError("Sign in to load checkpoint data.");
+      setCheckpointError(null);
       return;
     }
 
     setCheckpointsLoading(true);
     setCheckpointError(null);
 
-    if (isOrganizerView && organiserContext) {
-      // Organizers: Load from organizer endpoint
-      organiserContext.loadCheckpoints(contest.id)
-        .then(() => {
-          setCheckpointError(null);
-          setCheckpointsLoading(false);
-        })
-        .catch((err) => {
-          const errorMsg = err instanceof Error ? err.message : "Failed to load checkpoints.";
-          setCheckpointError(`Organizer view: ${errorMsg}`);
-          setCheckpointsLoading(false);
-        });
-    } else {
-      // Participants: Extract checkpoints from team markings (no separate API call)
-      // This avoids the 403 error from organizer endpoint
-      setCheckpointError(null);
-      setCheckpointsLoading(false);
-    }
+      if (isOrganizerView) {
+        if (organiserContext) {
+          // Organisers with provider: use provider loader
+          organiserContext
+            .loadCheckpoints(contest.id)
+            .then(() => {
+              setCheckpointError(null);
+              setCheckpointsLoading(false);
+            })
+            .catch((err) => {
+              const errorMsg = err instanceof Error ? err.message : "Failed to load checkpoints.";
+              setCheckpointError(`Organizer view: ${errorMsg}`);
+              setCheckpointsLoading(false);
+            });
+        } else {
+          // Local organiser probe: call organiser API directly
+          getOrganiserCheckpoints(contest.id)
+            .then((cp) => {
+              setCheckPoints(cp.map((c) => ({ id: c.id, lat: c.lat, lon: c.lon, label: c.cpCode || c.cpid, type: c.checkPointType, score: c.score })));
+              setCheckpointError(null);
+              setCheckpointsLoading(false);
+            })
+            .catch((err) => {
+              const errorMsg = err instanceof Error ? err.message : "Failed to load checkpoints.";
+              setCheckpointError(`Organizer view (direct): ${errorMsg}`);
+              setCheckpointsLoading(false);
+            });
+        }
+      } else {
+        // Participants: Extract checkpoints from team markings (no separate API call)
+        // This avoids the 403 error from organizer endpoint
+        setCheckpointError(null);
+        setCheckpointsLoading(false);
+      }
   }, [contest.id, isOrganizerView, session?.token, organiserContext]);
 
   // Extract checkpoints for display
   useEffect(() => {
-    if (isOrganizerView && organiserContext?.workspace.checkpoints) {
+    if (isOrganizerView && organiserContext?.checkpoints) {
       // Use organizer checkpoints
-      const orgCheckpoints: CheckpointData[] = organiserContext.workspace.checkpoints.map(cp => ({
+      const orgCheckpoints: CheckpointData[] = organiserContext.checkpoints.map(cp => ({
         id: cp.id,
         lat: cp.lat,
         lon: cp.lon,
@@ -149,6 +201,11 @@ export default function ContestMapClient({ contest }: Props) {
       return;
     }
     
+    // If we're in local organiser probe mode (no provider) we already set checkpoints
+    if (isOrganizerView && localOrganizer && !organiserContext) {
+      return;
+    }
+
     if (!isOrganizerView && teamActivation?.markings) {
       // Extract unique checkpoints from team markings
       const checkpointMap = new Map<string, CheckpointData>();
@@ -170,7 +227,7 @@ export default function ContestMapClient({ contest }: Props) {
     }
     
     setCheckPoints([]);
-  }, [isOrganizerView, organiserContext?.workspace.checkpoints, teamActivation?.markings]);
+  }, [isOrganizerView, organiserContext?.checkpoints, teamActivation?.markings, localOrganizer]);
 
   // Load team activation when team is selected
   useEffect(() => {
@@ -184,10 +241,48 @@ export default function ContestMapClient({ contest }: Props) {
       return;
     }
 
+    if (isOrganizerView) {
+      // Always fetch organiser markings directly to avoid syncing issues with provider state
+      void getOrganiserMarkings(contest.id, selectedTeamId)
+        .then((resp) => {
+          const mapped = resp.items.map((m) => ({
+            id: m.id,
+            dt: m.dt,
+            checkPointId: m.checkPointId,
+            checkPointCPID: m.checkPointCPID ?? "",
+            checkPointCPCode: m.checkPointCPCode ?? "",
+            checkPointType: m.checkPointType,
+            score: m.score,
+            lat: m.lat,
+            lon: m.lon,
+          }));
+
+          const activationLike: UserTeamActivation = {
+            userTeamId: resp.items[0]?.userTeamId ?? "",
+            teamName: resp.items[0]?.teamName ?? "",
+            contestId: contest.id,
+            contestName: contest.name,
+            contestClassName: "",
+            startDT: null,
+            finishDT: null,
+            score: 0,
+            bonus: 0,
+            penalty: 0,
+            finalScore: 0,
+            markings: mapped,
+          };
+
+          setTeamActivation(activationLike);
+        })
+        .catch(() => setTeamActivation(null));
+
+      return;
+    }
+
     void getActivation(selectedTeamId)
       .then((activation) => setTeamActivation(activation))
       .catch(() => setTeamActivation(null));
-  }, [getActivation, liveActivation, selectedTeamId]);
+  }, [getActivation, liveActivation, selectedTeamId, isOrganizerView, contest.id, contest.name]);
 
   // Filter checkpoints by active types
   const visibleCheckPoints = useMemo(() => checkPoints.filter((checkPoint) => activeTypes[checkPoint.type]), [activeTypes, checkPoints]);
@@ -257,7 +352,9 @@ export default function ContestMapClient({ contest }: Props) {
       .filter((marker): marker is { id: string; lat: number; lon: number; label: string; type: number; score: number } => marker !== null);
   }, [visibleCheckPoints]);
 
-  const selectedTeamName = availableTeams?.find((team) => team.id === selectedTeamId)?.teamName ?? "No team selected";
+  const selectedTeamName = availableTeams.find((team) => team.id === selectedTeamId)?.label ?? "No team selected";
+  const participantTeamName = teams?.[0]?.teamName ?? "No team selected";
+  const anonymousTeamName = "Anonymous visitor";
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
@@ -288,15 +385,23 @@ export default function ContestMapClient({ contest }: Props) {
           <aside className="space-y-5 rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
             <div>
               <label className={patterns.label}>Team</label>
-              <select value={selectedTeamId} onChange={(event) => setSelectedTeamId(event.target.value)} className={patterns.input}>
-                <option value="">Select team</option>
-                {availableTeams?.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.teamName}
-                  </option>
-                ))}
-              </select>
-              <p className={`mt-2 text-sm ${colors.text.secondary}`}>{selectedTeamName}</p>
+              {isOrganizerView ? (
+                <>
+                  <select value={selectedTeamId} onChange={(event) => setSelectedTeamId(event.target.value)} className={patterns.input}>
+                    <option value="">Select team</option>
+                    {availableTeams.map((team) => (
+                      <option key={team.id} value={team.id}>
+                        {team.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className={`mt-2 text-sm ${colors.text.secondary}`}>{selectedTeamName}</p>
+                </>
+              ) : (
+                <p className={`mt-2 text-sm ${colors.text.secondary}`}>
+                  {session?.token ? participantTeamName : anonymousTeamName}
+                </p>
+              )}
             </div>
 
             <div>
