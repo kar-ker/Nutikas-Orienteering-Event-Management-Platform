@@ -1,57 +1,195 @@
-"use client";
+'use client';
 
-import React, { useEffect, useMemo, useRef } from "react";
-import { MapContainer, TileLayer, Marker, Polyline, useMap } from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import React, { useMemo } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
-type LeafletMapProps = {
-  checkpoints?: Array<{ lat: number; lon: number; label?: string }>;
-  trackPoints?: Array<{ lat: number; lon: number }>;
+type CheckpointMarker = {
+  id: string;
+  lat: number;
+  lon: number;
+  label: string;
+  type: number;
+  score: number;
 };
 
-function FitBounds({ points }: { points: Array<[number, number]> }) {
+type TrackPoint = {
+  lat: number;
+  lon: number;
+  label: string;
+  type: number;
+};
+
+type LeafletMapProps = {
+  checkpoints: CheckpointMarker[];
+  trackPoints: TrackPoint[];
+  connectionPoints: Array<{ lat: number; lon: number }>;
+  showTrack: boolean;
+};
+
+// Custom marker icons based on checkpoint type
+const createMarkerIcon = (type: number) => {
+  const colors: Record<number, string> = {
+    3: '#22c55e', // Start - green
+    2: '#f97316', // Finish - orange
+    1: '#38bdf8', // Regular - blue
+    4: '#64748b', // No score - gray
+  };
+
+  const color = colors[type] || '#64748b';
+
+  return L.divIcon({
+    html: `
+      <div style="
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        background-color: ${color};
+        border: 3px solid white;
+        border-radius: 50%;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        font-weight: bold;
+        font-size: 14px;
+        color: white;
+      ">
+      </div>
+    `,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+    popupAnchor: [0, -16],
+  });
+};
+
+// Fit bounds to markers when they load
+function FitBounds({ positions }: { positions: Array<[number, number]> }) {
   const map = useMap();
-  useEffect(() => {
-    if (!map || !points || points.length === 0) return;
-    try {
-      map.fitBounds(points as any, { padding: [40, 40] });
-    } catch (e) {
-      // ignore
+
+  React.useEffect(() => {
+    if (positions.length > 0) {
+      const bounds = L.latLngBounds(positions);
+      map.fitBounds(bounds, { padding: [50, 50] });
     }
-  }, [map, points]);
+  }, [map, positions]);
+
   return null;
 }
 
-// Fix default icon paths for Leaflet when using bundlers
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: require("leaflet/dist/images/marker-icon-2x.png"),
-  iconUrl: require("leaflet/dist/images/marker-icon.png"),
-  shadowUrl: require("leaflet/dist/images/marker-shadow.png"),
-});
+export function LeafletMap({
+  checkpoints,
+  trackPoints,
+  connectionPoints,
+  showTrack,
+}: LeafletMapProps) {
+  // Collect all positions for bounds
+  const allPositions = useMemo(() => {
+    const positions: Array<[number, number]> = [];
+    
+    checkpoints.forEach(cp => {
+      positions.push([cp.lat, cp.lon]);
+    });
+    
+    trackPoints.forEach(tp => {
+      positions.push([tp.lat, tp.lon]);
+    });
 
-export default function LeafletMap({ checkpoints = [], trackPoints = [] }: LeafletMapProps) {
-  const markers = useMemo(() => checkpoints.map((c) => [c.lat, c.lon] as [number, number]), [checkpoints]);
-  const track = useMemo(() => trackPoints.map((p) => [p.lat, p.lon] as [number, number]), [trackPoints]);
-  const center: [number, number] = markers.length > 0 ? markers[0] : track.length > 0 ? track[0] : [0, 0];
+    return positions;
+  }, [checkpoints, trackPoints]);
+
+  // Default center if no positions
+  const defaultCenter: [number, number] = allPositions.length > 0 
+    ? [allPositions[0][0], allPositions[0][1]]
+    : [59.437, 24.753]; // Tallinn, Estonia
+
+  // Connection line coordinates
+  const connectionLinePositions: Array<[number, number]> = connectionPoints.map(p => [p.lat, p.lon]);
+
+  // Track line coordinates
+  const trackLinePositions: Array<[number, number]> = trackPoints.map(p => [p.lat, p.lon]);
+
+  const typeLabels: Record<number, string> = {
+    1: 'Regular',
+    2: 'Finish',
+    3: 'Start',
+    4: 'No score',
+  };
 
   return (
-    <div className="h-[520px] w-full">
-      <MapContainer center={center} zoom={13} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+    <MapContainer
+      center={defaultCenter}
+      zoom={13}
+      scrollWheelZoom={true}
+      style={{ height: '520px', width: '100%' }}
+      className="rounded-3xl"
+    >
+      <TileLayer
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+      />
+
+      {/* Checkpoint connection lines */}
+      {connectionLinePositions.length > 1 && (
+        <Polyline
+          positions={connectionLinePositions}
+          color="#8b5cf6"
+          weight={3}
+          opacity={0.6}
+          dashArray="8,4"
         />
+      )}
 
-        {markers.map((pos, idx) => (
-          <Marker key={`m-${idx}`} position={pos} />
-        ))}
+      {/* Track polyline */}
+      {showTrack && trackLinePositions.length > 1 && (
+        <Polyline
+          positions={trackLinePositions}
+          color="#f97316"
+          weight={6}
+          opacity={0.8}
+        />
+      )}
 
-        {track.length > 0 && <Polyline positions={track} pathOptions={{ color: "#f97316", weight: 5 }} />}
+      {/* Checkpoint markers */}
+      {checkpoints.map(checkpoint => (
+        <Marker
+          key={checkpoint.id}
+          position={[checkpoint.lat, checkpoint.lon]}
+          icon={createMarkerIcon(checkpoint.type)}
+        >
+          <Popup>
+            <div className="text-sm">
+              <strong>{checkpoint.label}</strong>
+              <br />
+              {typeLabels[checkpoint.type]} · {checkpoint.score} pts
+            </div>
+          </Popup>
+        </Marker>
+      ))}
 
-        <FitBounds points={[...markers, ...track]} />
-      </MapContainer>
-    </div>
+      {/* Track point markers (GPS dots) */}
+      {showTrack && trackPoints.map((point, idx) => (
+        <Marker
+          key={`track-${idx}`}
+          position={[point.lat, point.lon]}
+          icon={L.icon({
+            iconUrl: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iNiIgZmlsbD0iI2Y4ZmFmYyIgc3Ryb2tlPSIjMGYxNzJhIiBzdHJva2Utd2lkdGg9IjIiLz48L3N2Zz4=',
+            iconSize: [16, 16],
+            iconAnchor: [8, 8],
+          })}
+        >
+          <Popup>
+            <div className="text-sm">
+              <strong>{point.label}</strong>
+              <br />
+              GPS Track: {point.lat.toFixed(4)}, {point.lon.toFixed(4)}
+            </div>
+          </Popup>
+        </Marker>
+      ))}
+
+      {/* Fit bounds on mount/update */}
+      <FitBounds positions={allPositions} />
+    </MapContainer>
   );
 }

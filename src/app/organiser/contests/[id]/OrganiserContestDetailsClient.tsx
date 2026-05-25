@@ -394,5 +394,6 @@ export function OrganiserContestDetailsClient({ contestId }: { contestId: string
 
       </div>
     </div>
+  </div>
   );
 }

@@ -619,4 +619,5 @@ export function useOrganiserWorkspace() {
   return context;
 }
 
+export { OrganiserContext };
 export default OrganiserProvider;
