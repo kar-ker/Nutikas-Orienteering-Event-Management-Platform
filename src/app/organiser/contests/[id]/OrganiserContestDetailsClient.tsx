@@ -151,8 +151,15 @@ export function OrganiserContestDetailsClient({ contestId }: { contestId: string
     { id: "results", label: "Results" },
   ];
 
+  const getTabButtonClass = (tabId: Tab) =>
+    "px-4 py-3 font-medium whitespace-nowrap transition-colors " +
+    (activeTab === tabId
+      ? "border-b-2 border-blue-600 text-blue-600"
+      : "border-b-2 border-transparent text-gray-600 hover:text-gray-900");
+
   return (
-    <div className="space-y-6">
+    <div className="p-6">
+      <div className="rounded-xl border border-slate-300 bg-white p-6 space-y-6">
       {/* Header */}
       <div className="border-b border-gray-200 pb-4">
         <div className="flex justify-between items-start">
@@ -177,11 +184,7 @@ export function OrganiserContestDetailsClient({ contestId }: { contestId: string
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-3 font-medium whitespace-nowrap transition-colors ${
-              activeTab === tab.id
-                ? "border-b-2 border-blue-600 text-blue-600"
-                : "border-b-2 border-transparent text-gray-600 hover:text-gray-900"
-            }`}
+            className={getTabButtonClass(tab.id)}
           >
             {tab.label}
           </button>

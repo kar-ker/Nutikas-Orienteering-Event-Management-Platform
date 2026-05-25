@@ -45,6 +45,7 @@ docker-compose.local.yml
 .vscode/
 .idea/
 .eslintcache
+.kilo/plans/
 
 # typescript
 *.tsbuildinfo

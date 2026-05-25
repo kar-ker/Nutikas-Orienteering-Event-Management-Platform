@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+// Leaflet global styles (required for map tiles, controls and layout)
+import "leaflet/dist/leaflet.css";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { AppNavbar } from "@/components/navigation/AppNavbar";
 import { ContestProvider } from "@/context/contests/ContestProvider";
