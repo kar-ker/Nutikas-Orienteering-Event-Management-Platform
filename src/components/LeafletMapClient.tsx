@@ -82,6 +82,20 @@ export function LeafletMapClient({
   connectionPoints,
   showTrack,
 }: LeafletMapClientProps) {
+  const startCheckpointPosition = useMemo<[number, number] | null>(() => {
+    const startCheckpoint = checkpoints.find((checkpoint) => checkpoint.type === 3);
+
+    if (!startCheckpoint) {
+      return null;
+    }
+
+    if (!Number.isFinite(startCheckpoint.lat) || !Number.isFinite(startCheckpoint.lon)) {
+      return null;
+    }
+
+    return [startCheckpoint.lat, startCheckpoint.lon];
+  }, [checkpoints]);
+
   // Collect all positions for bounds
   const allPositions = useMemo(() => {
     const positions: Array<[number, number]> = [];
@@ -98,9 +112,9 @@ export function LeafletMapClient({
   }, [checkpoints, trackPoints]);
 
   // Default center if no positions
-  const defaultCenter: [number, number] = allPositions.length > 0
+  const defaultCenter: [number, number] = startCheckpointPosition ?? (allPositions.length > 0
     ? [allPositions[0][0], allPositions[0][1]]
-    : [59.437, 24.753]; // Tallinn, Estonia
+    : [59.437, 24.753]); // Tallinn, Estonia
 
   // Connection line coordinates
   const connectionLinePositions: Array<[number, number]> = connectionPoints.map(p => [p.lat, p.lon]);
@@ -187,8 +201,8 @@ export function LeafletMapClient({
         </Marker>
       ))}
 
-      {/* Fit bounds on mount/update */}
-      <FitBoundsComponent positions={allPositions} />
+      {/* Prefer the start checkpoint for initial focus when it exists */}
+      <FitBoundsComponent positions={startCheckpointPosition ? [startCheckpointPosition] : allPositions} />
     </MapContainer>
   );
 }
