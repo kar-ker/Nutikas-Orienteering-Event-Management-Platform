@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 
 type CheckpointMarker = {
@@ -170,6 +170,15 @@ export function LeafletMapClient({
           position={[checkpoint.lat, checkpoint.lon]}
           icon={createMarkerIcon(checkpoint.type)}
         >
+          <Tooltip
+            direction="top"
+            offset={[0, -14]}
+            permanent
+            opacity={1}
+            className="checkpoint-label-tooltip border-0 bg-transparent text-xs font-semibold text-slate-900 shadow-none"
+          >
+            {checkpoint.label}
+          </Tooltip>
           <Popup>
             <div className="text-sm">
               <strong>{checkpoint.label}</strong>
