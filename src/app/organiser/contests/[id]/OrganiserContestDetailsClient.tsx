@@ -20,6 +20,21 @@ interface ContestEdits {
   bonusPerMarking: number;
 }
 
+// Convert datetime-local input format (YYYY-MM-DDTHH:mm) to ISO string
+function formatDateForAPI(dateString: string | null): string {
+  if (!dateString) return "";
+  // datetime-local format is YYYY-MM-DDTHH:mm, convert to ISO string
+  const date = new Date(dateString);
+  return date.toISOString();
+}
+
+// Convert ISO date string to datetime-local input format (YYYY-MM-DDTHH:mm)
+function formatDateForInput(dateString: string): string {
+  if (!dateString) return "";
+  const date = new Date(dateString);
+  return date.toISOString().slice(0, 16);
+}
+
 type Tab = "details" | "classes" | "checkpoints" | "teams" | "markings" | "results";
 
 export function OrganiserContestDetailsClient({ contestId }: { contestId: string }) {
@@ -55,11 +70,11 @@ export function OrganiserContestDetailsClient({ contestId }: { contestId: string
     if (contestDetails) {
       setEdits({
         name: contestDetails.name || "",
-        visibleFrom: contestDetails.visibleFrom,
-        openFrom: contestDetails.openFrom,
-        openTo: contestDetails.openTo,
-        bonusTimeStart: contestDetails.bonusTimeStart || null,
-        bonusTimeEnd: contestDetails.bonusTimeEnd || null,
+        visibleFrom: formatDateForInput(contestDetails.visibleFrom),
+        openFrom: formatDateForInput(contestDetails.openFrom),
+        openTo: formatDateForInput(contestDetails.openTo),
+        bonusTimeStart: contestDetails.bonusTimeStart ? formatDateForInput(contestDetails.bonusTimeStart) : null,
+        bonusTimeEnd: contestDetails.bonusTimeEnd ? formatDateForInput(contestDetails.bonusTimeEnd) : null,
         bonusPerMarking: contestDetails.bonusPerMarking,
       });
       // Load classes and checkpoints when contest details are loaded
@@ -86,11 +101,11 @@ export function OrganiserContestDetailsClient({ contestId }: { contestId: string
     try {
       await updateContest(contestId, {
         name: edits.name,
-        visibleFrom: edits.visibleFrom,
-        openFrom: edits.openFrom,
-        openTo: edits.openTo,
-        bonusTimeStart: edits.bonusTimeStart,
-        bonusTimeEnd: edits.bonusTimeEnd,
+        visibleFrom: formatDateForAPI(edits.visibleFrom),
+        openFrom: formatDateForAPI(edits.openFrom),
+        openTo: formatDateForAPI(edits.openTo),
+        bonusTimeStart: edits.bonusTimeStart ? formatDateForAPI(edits.bonusTimeStart) : null,
+        bonusTimeEnd: edits.bonusTimeEnd ? formatDateForAPI(edits.bonusTimeEnd) : null,
         bonusPerMarking: edits.bonusPerMarking,
         organisationId: contestDetails?.organisationId || "",
       });
@@ -106,11 +121,11 @@ export function OrganiserContestDetailsClient({ contestId }: { contestId: string
     if (contestDetails) {
       setEdits({
         name: contestDetails.name || "",
-        visibleFrom: contestDetails.visibleFrom,
-        openFrom: contestDetails.openFrom,
-        openTo: contestDetails.openTo,
-        bonusTimeStart: contestDetails.bonusTimeStart || null,
-        bonusTimeEnd: contestDetails.bonusTimeEnd || null,
+        visibleFrom: formatDateForInput(contestDetails.visibleFrom),
+        openFrom: formatDateForInput(contestDetails.openFrom),
+        openTo: formatDateForInput(contestDetails.openTo),
+        bonusTimeStart: contestDetails.bonusTimeStart ? formatDateForInput(contestDetails.bonusTimeStart) : null,
+        bonusTimeEnd: contestDetails.bonusTimeEnd ? formatDateForInput(contestDetails.bonusTimeEnd) : null,
         bonusPerMarking: contestDetails.bonusPerMarking,
       });
     }

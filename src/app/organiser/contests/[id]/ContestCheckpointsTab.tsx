@@ -201,6 +201,26 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
     }
   };
 
+  const getCheckpointCounts = () => {
+    const counts = {
+      start: 0,
+      finish: 0,
+      regular: 0,
+      noScore: 0,
+    };
+
+    checkpoints.forEach((cp) => {
+      if (cp.checkPointType === 3) counts.start++;
+      else if (cp.checkPointType === 2) counts.finish++;
+      else if (cp.checkPointType === 1) counts.regular++;
+      else if (cp.checkPointType === 4) counts.noScore++;
+    });
+
+    return counts;
+  };
+
+  const counts = getCheckpointCounts();
+
   if (checkpointsLoading && !checkpoints.length) {
     return <div className="text-center py-8 text-gray-500">Loading checkpoints...</div>;
   }
@@ -210,6 +230,27 @@ export function ContestCheckpointsTab({ contestId }: { contestId: string }) {
       {(checkpointsError || submitError || validationError) && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700">
           {checkpointsError || submitError || validationError}
+        </div>
+      )}
+
+      {checkpoints.length > 0 && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <div className="text-2xl font-bold text-blue-700">{counts.start}</div>
+            <div className="text-sm text-blue-600">Start</div>
+          </div>
+          <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+            <div className="text-2xl font-bold text-green-700">{counts.finish}</div>
+            <div className="text-sm text-green-600">Finish</div>
+          </div>
+          <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+            <div className="text-2xl font-bold text-purple-700">{counts.regular}</div>
+            <div className="text-sm text-purple-600">Regular</div>
+          </div>
+          <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+            <div className="text-2xl font-bold text-gray-700">{counts.noScore}</div>
+            <div className="text-sm text-gray-600">No Score</div>
+          </div>
         </div>
       )}
 
