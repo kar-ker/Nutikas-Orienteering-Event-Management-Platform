@@ -18,7 +18,7 @@ type Props = {
 export default function ContestMapClient({ contest }: Props) {
   // Local types
   type TeamOption = { id: string; label: string };
-  type CheckpointData = { id: string; lat: number | string; lon: number | string; label: string; type: number; score: number };
+  type CheckpointData = { id: string; lat: number | string | null | undefined; lon: number | string | null | undefined; label: string; type: number; score: number };
   type TrackPoint = { lat: number; lon: number; label: string; type: number };
 
   // Hooks / contexts
